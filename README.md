@@ -20,7 +20,7 @@ A student prototype inspired by Saudi Arabia's Madrasati school platform. Arabic
 
 The app is in Arabic. Your browser's translate option works if you'd like to follow along in English.
 
-Everyone shares one fictional parent account, so you may see someone else's last choices.
+Everyone shares one fictional parent account, so you may see someone else's last choices. If the database is asleep, the demo still opens with the same children from bundled data, and your choices stay in your browser.
 
 ## What it does
 

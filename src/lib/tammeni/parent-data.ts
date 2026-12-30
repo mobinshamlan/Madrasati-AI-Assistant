@@ -4,10 +4,12 @@ import { useCallback, useEffect, useState } from "react";
 import type { AttendanceStatus, Student } from "@/components/dashboard/data";
 import type { Preferences } from "@/components/assistant/preferences";
 import { getParentClient } from "@/lib/supabase/browser";
+import { browserDemoActive, browserDemoRecords, browserDemoStudents, readBrowserPreferences, writeBrowserPreferences } from "./browser-demo";
 import { PREFERENCE_COLUMNS, preferencesToRow, rowToPreferences, type PreferencesRow } from "./preferences-row";
 
 // Everything here reads as the signed-in parent; RLS decides which students and rows come back.
-// Nothing falls back to the bundled demo data: when Supabase fails, the page shows the error.
+// A signed-in parent never falls back to bundled data: when Supabase fails, the page shows the error.
+// Only a visitor who started while the database was away (browser-demo.ts) reads the bundled children.
 
 export type LinkedStudent = {
   /** Database id (uuid). */
@@ -52,6 +54,7 @@ const fail = (what: string) => new Error(`تعذّر تحميل ${what} من ق�
 
 export function useLinkedStudents() {
   return useKeyedLoad<LinkedStudent[]>("linked-students", async () => {
+    if (browserDemoActive()) return browserDemoStudents();
     const { data, error } = await getParentClient()
       .from("students")
       .select("id, demo_key, full_name, first_name, grade_label, stage_label, classroom_label, school_name")
@@ -74,6 +77,10 @@ export type SavedPreferences = { exists: false } | { exists: true; preferences: 
 
 export function useStudentPreferences(dbId: string | null) {
   return useKeyedLoad<SavedPreferences>(dbId && `prefs:${dbId}`, async () => {
+    if (browserDemoActive()) {
+      const row = readBrowserPreferences(dbId!);
+      return row ? { exists: true, preferences: rowToPreferences(row), updatedAt: row.updated_at ?? "" } : { exists: false };
+    }
     const { data, error } = await getParentClient()
       .from("assistant_preferences")
       .select(PREFERENCE_COLUMNS)
@@ -86,14 +93,16 @@ export function useStudentPreferences(dbId: string | null) {
 
 /** Deletes this child's saved choices (RLS: the parent's own row only), so setup starts over. */
 export async function resetPreferencesInDb(dbId: string): Promise<boolean> {
+  if (browserDemoActive()) return writeBrowserPreferences(dbId, null);
   const { error } = await getParentClient().from("assistant_preferences").delete().eq("student_id", dbId);
   return !error;
 }
 
 /** Saves to Supabase. Resolves only after the database confirmed the write. */
 export async function savePreferencesToDb(dbId: string, preferences: Preferences, exists: boolean): Promise<{ ok: true } | { ok: false }> {
-  const supabase = getParentClient();
   const row = preferencesToRow(preferences);
+  if (browserDemoActive()) return { ok: writeBrowserPreferences(dbId, row) };
+  const supabase = getParentClient();
   if (exists) {
     const { data, error } = await supabase.from("assistant_preferences").update(row).eq("student_id", dbId).select("id");
     return !error && data && data.length === 1 ? { ok: true } : { ok: false };
@@ -131,26 +140,38 @@ export type DashboardStudent = Student & {
   examDates: { subject: string; kind: string; examDate: string; startTime: string | null; cancelled: boolean }[];
 };
 
+/** One child's records as the signed-in parent. */
+async function readRecords(id: string) {
+  const supabase = getParentClient();
+  const [terms, attendance, exams, grades, announcements] = await Promise.all([
+    supabase.from("attendance_terms").select("term_label, school_days, present, absent, late, excused").eq("student_id", id),
+    supabase.from("attendance_records").select("day, status, note, display_day, hijri_text, origin").eq("student_id", id).order("day"),
+    supabase.from("exams").select("subject, kind, exam_date, start_time, period_label, hijri_text, status, origin").eq("student_id", id).order("exam_date"),
+    supabase.from("grades").select("subject, assessment, score, out_of, published_on, hijri_text, origin").eq("student_id", id).order("published_on", { ascending: false }),
+    supabase.from("announcements").select("title, body, tag, display_date, published_on").eq("student_id", id).order("published_on", { ascending: false }),
+  ]);
+  if (terms.error || attendance.error || exams.error || grades.error || announcements.error) throw fail("سجلات الطالب");
+  return {
+    terms: terms.data ?? [],
+    attendance: attendance.data ?? [],
+    exams: exams.data ?? [],
+    grades: grades.data ?? [],
+    announcements: announcements.data ?? [],
+  };
+}
+
 export function useDashboardStudent(student: LinkedStudent | null) {
   return useKeyedLoad<DashboardStudent>(student && `dashboard:${student.dbId}`, async () => {
-    const supabase = getParentClient();
     const id = student!.dbId;
-    const [terms, attendance, exams, grades, announcements] = await Promise.all([
-      supabase.from("attendance_terms").select("term_label, school_days, present, absent, late, excused").eq("student_id", id),
-      supabase.from("attendance_records").select("day, status, note, display_day, hijri_text, origin").eq("student_id", id).order("day"),
-      supabase.from("exams").select("subject, kind, exam_date, start_time, period_label, hijri_text, status, origin").eq("student_id", id).order("exam_date"),
-      supabase.from("grades").select("subject, assessment, score, out_of, published_on, hijri_text, origin").eq("student_id", id).order("published_on", { ascending: false }),
-      supabase.from("announcements").select("title, body, tag, display_date, published_on").eq("student_id", id).order("published_on", { ascending: false }),
-    ]);
-    if (terms.error || attendance.error || exams.error || grades.error || announcements.error) throw fail("سجلات الطالب");
+    const records = browserDemoActive() ? await browserDemoRecords(id) : await readRecords(id);
 
-    const term = terms.data?.[0];
+    const term = records.terms[0];
     if (!term) throw fail("ملخص الحضور");
     // Simulated days take the place of an imported record for the same day; new days are added.
     // The term totals move with them, so they always add up (never a blind increment).
     const byDay = new Map<string, { day: string; status: AttendanceStatus; note?: string; origin: string; hijri: string }>();
     const counts = { schoolDays: term.school_days, present: term.present, absent: term.absent, late: term.late, excused: term.excused };
-    for (const r of attendance.data ?? []) {
+    for (const r of records.attendance) {
       const prev = byDay.get(r.day);
       const status = r.status as AttendanceStatus;
       if (r.origin === "demo") {
@@ -164,8 +185,8 @@ export function useDashboardStudent(student: LinkedStudent | null) {
     }
     const week = [...byDay.values()].sort((a, b) => a.day.localeCompare(b.day)).slice(-5);
 
-    const examRows = exams.data ?? [];
-    const gradeRows = grades.data ?? [];
+    const examRows = records.exams;
+    const gradeRows = records.grades;
     const s = student!;
     return {
       id: s.id,
@@ -200,7 +221,7 @@ export function useDashboardStudent(student: LinkedStudent | null) {
         outOf: Number(g.out_of),
         date: g.hijri_text ?? hijri(g.published_on),
       })),
-      announcements: (announcements.data ?? []).map((n) => ({ title: n.title, body: n.body, date: n.display_date ?? "", tag: n.tag ?? "" })),
+      announcements: records.announcements.map((n) => ({ title: n.title, body: n.body, date: n.display_date ?? "", tag: n.tag ?? "" })),
       examDates: examRows.map((e) => ({
         subject: e.subject,
         kind: e.kind,
@@ -209,7 +230,7 @@ export function useDashboardStudent(student: LinkedStudent | null) {
         cancelled: e.status === "cancelled",
       })),
       simulated: {
-        attendanceDays: (attendance.data ?? []).filter((r) => r.origin === "demo").length,
+        attendanceDays: records.attendance.filter((r) => r.origin === "demo").length,
         exams: examRows.filter((e) => e.origin === "demo").length,
         grades: gradeRows.filter((g) => g.origin === "demo").length,
       },

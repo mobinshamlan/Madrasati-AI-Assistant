@@ -76,7 +76,7 @@ export function DemoLogin() {
         <ul className="mt-5 space-y-2 text-[0.875rem] leading-6 text-ink-soft">
           {[
             "هذا ليس تسجيل دخول حقيقيًا، ولا يمنح وصولًا إلى أي بيانات حقيقية.",
-            "تبقى تفضيلات طمّني محفوظة في الحساب التجريبي حتى بعد الخروج من هذه الجلسة.",
+            "تبقى تفضيلات طمّني محفوظة حتى بعد الخروج من هذه الجلسة.",
           ].map((note) => (
             <li key={note} className="flex gap-3">
               <InfoIcon size={18} className="mt-1 shrink-0 text-faint" />
