@@ -425,7 +425,7 @@ function AssistantCard({ student }: { student: LinkedStudent }) {
           <p role="alert" className="notice notice-danger">{prefs.message}</p>
         ) : saved ? (
           <>
-            <p className="font-bold text-ink">المحفوظة في الحساب التجريبي (توقيت السعودية):</p>
+            <p className="font-bold text-ink">المحفوظة (توقيت السعودية):</p>
             <ul className="mt-3 space-y-3">
               {topics.map((t) => {
                 const s = topicSummary(saved.preferences, t);
