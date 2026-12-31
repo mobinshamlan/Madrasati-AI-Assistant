@@ -15,8 +15,8 @@ A student prototype inspired by Saudi Arabia's Madrasati school platform. Arabic
 
 1. Open the [live demo](https://tammeni-demo.vercel.app/welcome) and press **ابدأ التجربة** (Start). No account needed.
 2. See each child's attendance, grades and any upcoming exams. Switch between **ريم** (Reem) and **نواف** (Nawaf).
-3. Press **عدّل التنبيهات** (Edit alerts), then **تعديل** (Edit) on any topic. Change an option, and press **التالي** (Next) to the end.
-4. Press **حفظ التفضيلات** (Save) to see the summary of what you'll get.
+3. Press **اضبط التنبيهات** (Set alerts). Answer each question and press **التالي** (Next), or tap **استخدم الاقتراح وراجعه** (Use the suggestion) to jump to the review.
+4. Press **حفظ التفضيلات** (Save) to see the summary of what you'll get. If the shared account already has saved choices, the button reads **عدّل التنبيهات** (Edit alerts) instead.
 
 The app is in Arabic. Your browser's translate option works if you'd like to follow along in English.
 

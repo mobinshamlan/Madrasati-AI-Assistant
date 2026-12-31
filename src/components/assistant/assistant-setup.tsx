@@ -497,10 +497,10 @@ function Editor({
               <span>الخطوة {stepIndex + 1} من {steps.length}</span>
               <span className="truncate text-brand-ink">{progressTopic}</span>
             </div>
-            {/* A shortcut for anyone who'd rather keep the suggested choices and save them as they are. */}
+            {/* A shortcut for anyone who'd rather keep the suggested choices: it opens the review step, where they save. */}
             {!savedExists && editTopic === null && stepIndex === 0 && (
               <button type="button" onClick={() => setStepId("review")} className="mt-2 text-[0.9375rem] font-semibold text-brand underline underline-offset-4">
-                استخدم الاقتراح واحفظ مباشرة
+                استخدم الاقتراح وراجعه
               </button>
             )}
             <div className="mt-3 h-2 overflow-hidden rounded-full bg-panel-strong" aria-hidden="true">

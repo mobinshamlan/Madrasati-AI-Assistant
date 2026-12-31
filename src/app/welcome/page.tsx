@@ -32,11 +32,12 @@ export const metadata: Metadata = {
 };
 
 // The examples are built from ريم's fictional record (this page is shown before sign-in, so it uses the
-// bundled copy), in the same words the call and the message use, so they promise nothing new.
+// bundled copy), in the same words the call and the message use, so they promise nothing new. Only the
+// weekday is shown: the record's calendar date passes, and this page would keep showing the old one.
 const reem = students.find((s) => s.id === "reem")!;
 const exam = reem.exams[0];
 const callExample = `مرحبا، معك لولوة من طمّني. تذكير بسيط: ${reem.firstName} عندها اختبار ${exam.subject} يوم ${exam.day}، ${exam.period}، في المدرسة.`;
-const messageExample = { heading: `طمّني | ${reem.name}`, body: `${exam.subject}: ${exam.kind} — ${exam.day} ${exam.date}، ${exam.period}.` };
+const messageExample = { heading: `طمّني | ${reem.name}`, body: `${exam.subject}: ${exam.kind} — ${exam.day}، ${exam.period}.` };
 
 // A school day with the suggested settings: attendance summary by call at 2:00 pm, an exam reminder the
 // evening before at 6:00 pm. Labelled as an example on the page.
